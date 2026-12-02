@@ -395,8 +395,15 @@ export class PerlDebugSession extends LoggingDebugSession {
 	}
 
 	private handleSessionOutput(data: string, category: 'stdout' | 'stderr'): void {
-		const output = data.replace(ansiSeq, '');
-		this.logSendEvent(new OutputEvent(output, category));
+		const output = data
+			.replace(ansiSeq, '')
+			// perl5db.pl prints this on Windows when the debuggee has no console
+			// (the adapter spawns perl detached). It is harmless: perl5db falls back
+			// to stdin/stdout or the RemotePort socket, so hide it from the user.
+			.replace(/^Can't figure out your console, using stdin[^\n]*\n?/gm, '');
+		if (output.length > 0) {
+			this.logSendEvent(new OutputEvent(output, category));
+		}
 
 		if (this.activeTransport === 'stdio' && output.includes('Forked, but do not know how to create a new TTY')) {
 			this.handleUnsupportedFork();
